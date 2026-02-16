@@ -1,0 +1,106 @@
+<?php
+header('Content-Type: application/json');
+
+// Function to generate a random BIN (6 digits)
+function generateRandomBIN() {
+    return str_pad(mt_rand(0, 999999), 6, '0', STR_PAD_LEFT);
+}
+
+// Function to generate a random credit card number based on BIN
+function generateCardNumber($bin) {
+    $cardNumber = $bin;
+    $remainingLength = 16 - strlen($bin);
+    for ($i = 0; $i < $remainingLength; $i++) {
+        $cardNumber .= mt_rand(0, 9);
+    }
+    return $cardNumber;
+}
+
+// Function to generate a random CVV
+function generateCVV() {
+    return str_pad(mt_rand(0, 999), 3, '0', STR_PAD_LEFT);
+}
+
+// Function to generate a random expiration date
+function generateExpirationDate() {
+    $month = str_pad(mt_rand(1, 12), 2, '0', STR_PAD_LEFT);
+    $year = mt_rand(date('y') + 1, date('y') + 5); // Expires in the next 1-5 years
+    return $month . '/' . $year;
+}
+
+// Function to show available parameters and usage
+function showParameters() {
+    $parameters = [
+        'message' => 'Welcome to the BIN Generator API!',
+        'usage' => [
+            'bin' => 'Specify a BIN (e.g., 512344) or use "rnd" for a random BIN.',
+            'ed' => 'Specify an expiration date (e.g., 11-28) or leave blank for a random date.',
+            'cvv' => 'Specify a CVV (e.g., 123) or use "rnd" for a random CVV.',
+            'amount' => 'Specify the number of cards to generate (e.g., 10). Default is 1.'
+        ],
+        'example' => 'https://api.not-perfect.xyz/bin.php?bin=rnd&ed=11-28&cvv=rnd&amount=5'
+    ];
+    echo json_encode($parameters, JSON_PRETTY_PRINT);
+    exit;
+}
+
+// Get query parameters
+$bin = isset($_GET['bin']) ? $_GET['bin'] : null;
+$ed = isset($_GET['ed']) ? $_GET['ed'] : null;
+$cvv = isset($_GET['cvv']) ? $_GET['cvv'] : null;
+$amount = isset($_GET['amount']) ? intval($_GET['amount']) : 1;
+
+// If no parameters are provided, show usage instructions
+if (empty($_GET)) {
+    showParameters();
+}
+
+// Validate and generate BIN
+if ($bin === 'rnd' || empty($bin)) {
+    $bin = generateRandomBIN();
+} elseif (!is_numeric($bin)) {
+    echo json_encode(['error' => 'Invalid BIN. Must be numeric or "rnd".']);
+    exit;
+}
+
+// Validate and generate expiration date
+if (empty($ed)) {
+    $ed = generateExpirationDate();
+} else {
+    $parts = explode('-', $ed);
+    if (count($parts) != 2 || !is_numeric($parts[0]) || !is_numeric($parts[1])) {
+        echo json_encode(['error' => 'Invalid expiration date format. Use MM-YY.']);
+        exit;
+    }
+    $ed = $parts[0] . '/' . $parts[1];
+}
+
+// Validate and generate CVV
+if ($cvv === 'rnd' || empty($cvv)) {
+    $cvv = generateCVV();
+} elseif (!is_numeric($cvv) || strlen($cvv) != 3) {
+    echo json_encode(['error' => 'Invalid CVV. Must be 3 digits or "rnd".']);
+    exit;
+}
+
+// Validate amount
+if ($amount < 1 || $amount > 100) {
+    echo json_encode(['error' => 'Invalid amount. Must be between 1 and 100.']);
+    exit;
+}
+
+// Generate card details
+$cards = [];
+for ($i = 0; $i < $amount; $i++) {
+    $card = [
+        'bin' => $bin,
+        'card_number' => generateCardNumber($bin),
+        'expiration_date' => $ed,
+        'cvv' => $cvv
+    ];
+    $cards[] = $card;
+}
+
+// Output the result
+echo json_encode(['cards' => $cards], JSON_PRETTY_PRINT);
+?>
